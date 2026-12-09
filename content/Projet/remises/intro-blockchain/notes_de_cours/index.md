@@ -170,3 +170,80 @@ La preuve se résume donc à **deux empreintes** (en orange) : H(H1 + H2) et H4.
 > Chaque bloc contient l'empreinte du précédent. Modifier un bloc brise tous les liens qui suivent : la chaîne rend la falsification **détectable**.
 
 ---
+## 4. Signatures numériques et adresses
+
+Le hachage détecte les modifications, mais il ne dit pas **qui** a écrit une transaction. Pour prouver qu'Alice a bien autorisé un paiement, on utilise une **signature numérique**, basée sur une paire de clés :
+
+- la **clé privée** est un grand nombre secret (256 bits) que seule Alice connaît ;
+- la **clé publique** est calculée à partir de la clé privée. On peut la publier : il est impossible, en pratique, de faire le calcul inverse.
+
+Deux opérations sont possibles :
+
+- **signer** : avec sa clé privée, Alice produit une signature pour un message précis ;
+- **vérifier** : avec la clé publique d'Alice, n'importe qui vérifie que la signature correspond au message **et** qu'elle a été produite avec la clé privée d'Alice.
+
+![Signature numérique : Alice signe avec sa clé privée, le réseau vérifie avec sa clé publique](signature.png)
+
+La signature dépend du message : si quelqu'un remplace « 5 » par « 500 », la vérification échoue. Et sans la clé privée d'Alice, personne ne peut produire une signature.
+
+Bitcoin utilise la courbe elliptique **secp256k1** ([SEC 2](https://www.secg.org/sec2-v2.pdf)), avec l'algorithme ECDSA et, depuis 2021, les signatures Schnorr ([BIP 340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki)). En Python, la bibliothèque `ecdsa` suffit pour expérimenter :
+
+```python
+from ecdsa import SigningKey, SECP256k1, BadSignatureError
+
+alice = SigningKey.generate(curve=SECP256k1)
+mallory = SigningKey.generate(curve=SECP256k1)
+cle_publique_alice = alice.get_verifying_key()
+
+def verifier(message, signature):
+    try:
+        cle_publique_alice.verify(signature, message.encode())
+        print("ACCEPTÉE :", message)
+    except BadSignatureError:
+        print("REFUSÉE  :", message)
+
+signature = alice.sign("Alice paie 5 à Bob".encode())
+
+verifier("Alice paie 5 à Bob", signature)          # transaction honnête
+verifier("Alice paie 500 à Bob", signature)        # Mallory change le montant
+verifier("Alice paie 5 à Mallory", signature)      # Mallory change le destinataire
+verifier("Alice paie 500 à Mallory",               # Mallory signe avec SA clé
+         mallory.sign("Alice paie 500 à Mallory".encode()))
+```
+```
+ACCEPTÉE : Alice paie 5 à Bob
+REFUSÉE  : Alice paie 500 à Bob
+REFUSÉE  : Alice paie 5 à Mallory
+REFUSÉE  : Alice paie 500 à Mallory
+```
+
+Une **adresse** Bitcoin est dérivée de la clé publique par hachage. C'est l'équivalent d'un numéro de compte, sauf que personne ne l'attribue : chacun génère ses propres clés, sans demander la permission.
+
+> [!warning] Hachage ≠ signature
+> Les blocs ne sont **pas** « hachés avec une clé ». Le hachage (SHA-256) n'utilise aucune clé. Les clés servent uniquement à **signer les transactions**.
+
+---
+
+## 5. Transactions : comptes et UTXO
+
+Le livre blanc définit une pièce électronique comme une **chaîne de signatures** (section 2) : pour transmettre une pièce, son propriétaire signe le hash de la transaction précédente et la clé publique du nouveau propriétaire. Chacun peut ainsi remonter la chaîne et vérifier l'historique de la pièce.
+
+Il existe deux grandes façons de représenter l'argent dans un registre :
+
+| | Modèle de comptes | Modèle UTXO |
+|---|---|---|
+| Exemple | Ethereum | Bitcoin |
+| Ce qu'on stocke | Un solde par adresse | Des « pièces » non dépensées (*Unspent Transaction Outputs*) |
+| Une transaction | retire un montant d'un compte et l'ajoute à un autre | **consomme** des pièces entières et en **crée** de nouvelles |
+| Vérifier une dépense | solde >= montant | les pièces utilisées existent, appartiennent à l'expéditeur et n'ont jamais été dépensées |
+
+Avec les UTXO, une pièce se dépense toujours **en entier**, comme un billet. Si Alice possède des pièces de 30 et de 25 et veut payer 50 à Bob, sa transaction consomme les deux pièces et en crée deux nouvelles : 50 pour Bob, et 5 de **monnaie** qui reviennent à Alice (section 9 du livre blanc).
+
+![Une transaction consomme deux pièces d’Alice (30 et 25) et crée une pièce de 50 pour Bob et une pièce de 5 pour Alice (la monnaie)](transaction_pieces.png)
+
+Dans les deux modèles, un nœud refuse une transaction si la signature est invalide ou si l'argent n'est pas disponible. Mais cette vérification ne règle pas tout : si Alice envoie **en même temps** deux transactions valides qui dépensent la même pièce, à deux nœuds différents, chacun les trouvera valides. Il faut décider laquelle est arrivée « en premier ». C'est le rôle de la preuve de travail.
+
+> [!note] À retenir
+> La signature prouve qui dépense ; la vérification des soldes (ou des UTXO) empêche de dépenser ce qu'on n'a pas.
+
+---
