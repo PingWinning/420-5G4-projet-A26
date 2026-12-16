@@ -97,3 +97,56 @@ Ce Dockerfile installe Python 3.12, le compilateur `g++` pour l'étape 0, et la 
 > ```
 > Vous obtenez un terminal Linux dans le conteneur, avec vos fichiers dans `/workspace`.
 
+### Tester l'installation
+
+Dans le terminal du conteneur :
+
+```bash
+cd depart
+python verifier.py 1
+```
+
+Vous devez voir quelques `OK`, puis un premier `ÉCHEC` : c'est normal, vous n'avez encore rien codé.
+
+---
+
+## Exercices
+
+## Étape 0 : la liste chaînée classique
+
+Vous connaissez déjà cette structure en C++ : chaque nœud contient une donnée et un pointeur vers le nœud suivant.
+
+```cpp
+struct Noeud {
+    string donnee;       // une transaction, ex. "Alice paie 5 à Bob"
+    Noeud* suivant;      // l'ADRESSE du nœud suivant en mémoire
+};
+```
+
+Le programme `liste_chainee.cpp` utilise cette liste comme **registre de transactions**. Il ajoute trois transactions, les affiche, puis un tricheur modifie la première.
+
+### Tâche
+
+Dans `depart/liste_chainee.cpp`, complétez les deux fonctions marquées `À COMPLÉTER` :
+
+1. `ajouter(tete, donnee)` : crée un nœud et l'accroche **à la fin** de la liste ;
+2. `afficher(tete)` : affiche, pour chaque nœud, son numéro, son adresse, sa donnée et l'adresse du suivant.
+
+Format attendu pour `afficher()` :
+
+```text
+  Nœud 0 (adresse 0x...) : Alice paie 5 à Bob  ->  suivant : 0x...
+```
+
+### Compiler et exécuter
+
+```bash
+cd depart
+g++ -std=c++17 -o liste_chainee liste_chainee.cpp && ./liste_chainee
+```
+
+Tant que `ajouter()` n'est pas complétée, le programme affiche « La liste est vide ».
+
+**Question 0.** Comparez l'affichage avant et après la modification. Qu'est-ce qui a changé ? Qu'est-ce qui n'a **pas** changé ? Pourquoi la liste ne peut-elle pas détecter la fraude ? Proposez une façon de la rendre détectable. *(Indice : ce que vous savez des fonctions de hachage.)*
+
+---
