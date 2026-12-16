@@ -210,3 +210,45 @@ Le second script mine des blocs avec une difficulté de 1 à 5 et affiche le non
 **Question 2b.** La blockchain de l'atelier utilise la difficulté 4. Revenez à la question 1 : pourquoi le tricheur a-t-il maintenant un problème ?
 
 ---
+
+## Étape 3 : portefeuilles et signatures
+
+Pour l'instant, n'importe qui peut écrire « Alice paie 30 à Bob ». Il faut prouver que c'est **Alice** qui a autorisé le paiement. On utilise une signature numérique (section 4 des notes) :
+
+- un **portefeuille** (fourni) contient une clé privée, gardée secrète, et une clé publique ;
+- l'**adresse** est la clé publique compressée (66 caractères hexadécimaux) ;
+- l'expéditeur **signe** la transaction avec sa clé privée ; n'importe qui peut **vérifier** la signature avec son adresse.
+
+La première transaction de chaque bloc est spéciale : c'est la **récompense** du mineur (expéditeur `COINBASE`, 50 unités). C'est la seule façon de créer de l'argent.
+
+### Tâche 3.1 : signer et vérifier
+
+Dans la classe `Transaction`, complétez :
+
+- `signer(portefeuille)` : signer `self.contenu()` avec `portefeuille.signer(...)` et ranger le résultat dans `self.signature` ;
+- `signature_valide()` : reconstruire la clé publique à partir de `self.expediteur` et vérifier la signature. Les indices sont dans le commentaire. Attention, `verify()` **lève une exception** quand la signature est fausse : il faut l'attraper et renvoyer `False`.
+
+### Tâche 3.2 : calculer un solde
+
+Complétez `Blockchain.solde(adresse, inclure_en_attente)` : parcourez les transactions de tous les blocs (plus celles en attente si `inclure_en_attente` est vrai). Ajoutez ce que l'adresse a reçu et soustrayez ce qu'elle a envoyé.
+
+### Tâche 3.3 : bloquer la double dépense
+
+Complétez `Blockchain.ajouter_transaction(tx)`. Elle doit lever `ValueError` si :
+
+1. la signature est invalide ;
+2. l'expéditeur n'a pas assez d'argent, **en comptant les transactions déjà en attente**.
+
+Le deuxième point est important : Alice a 50 et envoie 30 à Bob. Tant que le bloc n'est pas miné, cette transaction est seulement en attente. Si on ne la comptait pas, Alice pourrait envoyer 30 une seconde fois.
+
+### Vérifier
+
+```bash
+python verifier.py 3
+```
+
+**Question 3a.** Un nœud malhonnête reçoit la transaction « Alice paie 30 à Bob » et change le montant à 300 avant de la rediffuser. Que se passe-t-il, et pourquoi ?
+
+**Question 3b.** Le nœud malhonnête pourrait-il plutôt créer une **nouvelle** transaction « Alice paie 300 à moi » ? Qu'est-ce qui lui manque ?
+
+---
