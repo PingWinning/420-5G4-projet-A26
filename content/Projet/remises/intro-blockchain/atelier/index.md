@@ -1,0 +1,99 @@
++++
+title = "Atelier"
+weight = 3
++++
+
+## Objectif d'atelier
+
+L'objectif de cet atelier est d'apprendre à :
+
+- préparer un environnement reproductible (Docker + Dev Containers) pour du C++ et du Python ;
+- comprendre pourquoi une liste chaînée classique ne protège pas ses données (étape 0, en C++) ;
+- chaîner des blocs par leur empreinte SHA-256 et détecter une modification (étape 1) ;
+- rendre la falsification coûteuse avec la preuve de travail (étape 2) ;
+- signer des transactions et bloquer la double dépense (étape 3).
+
+À la fin de l'atelier, un corrigé complet est fourni.
+
+> [!info] Durée prévue
+> De 2 h à 3 h. Les notions sont expliquées dans les [notes de cours](../notes_de_cours/) : gardez-les ouvertes pendant l'atelier.
+
+## Scénario pédagogique
+
+On vous fournit un petit projet presque complet. Le but n'est pas d'écrire une blockchain de zéro, mais de compléter les quelques fonctions qui la rendent sûre. Les seuls endroits à modifier sont marqués **`À COMPLÉTER`**.
+
+Pour les étapes 1 à 3, un **vérificateur automatique** (`verifier.py`) vous dit si votre code est correct avant de passer à l'étape suivante.
+
+| Fichier | Rôle | À modifier ? |
+|---|---|---|
+| `liste_chainee.cpp` | Étape 0 : une liste chaînée en C++ | **Oui** |
+| `blockchain.py` | Étapes 1 à 3 : blocs, minage, signatures | **Oui** |
+| `verifier.py` | Tests automatiques des étapes 1 à 3 | Non |
+| `mesurer_minage.py` | Mesure du coût du minage (étape 2) | Non |
+
+---
+
+## Préparation 1 : récupérer les fichiers
+
+Créez un dossier `atelier-blockchain` sur votre machine, puis téléchargez-y les fichiers suivants :
+
+- [Dockerfile](Dockerfile) et [devcontainer.json](devcontainer.json)
+- dossier `depart/` : [liste_chainee.cpp](depart/liste_chainee.cpp), [blockchain.py](depart/blockchain.py), [verifier.py](depart/verifier.py), [mesurer_minage.py](depart/mesurer_minage.py)
+
+Placez `devcontainer.json` dans un sous-dossier nommé **`.devcontainer`** (avec le point). Vous devez obtenir cette arborescence :
+
+```text
+atelier-blockchain/
+├── .devcontainer/
+│   └── devcontainer.json
+├── Dockerfile
+└── depart/
+    ├── blockchain.py
+    ├── liste_chainee.cpp
+    ├── mesurer_minage.py
+    └── verifier.py
+```
+
+## Préparation 2 : installation et configuration (Docker + VS Code)
+
+Nous utilisons **Dev Containers** afin d'avoir un environnement Linux complet, avec Python et g++, sans rien installer sur votre machine à part Docker et VS Code.
+
+### Ouvrir le dossier dans un conteneur
+
+Dans VS Code, ouvrez le dossier `atelier-blockchain`, puis :
+
+1. Appuyez sur `CTRL + SHIFT + P`.
+2. Tapez : `Dev Containers: Open Folder in Container`.
+3. VS Code construit l'image Docker automatiquement. La première fois, cela prend une ou deux minutes.
+
+Vous pouvez aussi utiliser « Rebuild and Reopen in Container » si le conteneur existe déjà.
+
+### Dockerfile utilisé
+
+```dockerfile
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        g++ \
+        git \
+    && rm -rf /var/lib/apt/lists/*
+
+# ecdsa : signatures sur la courbe secp256k1 (la même que Bitcoin)
+RUN pip install --no-cache-dir "ecdsa==0.19.*"
+
+WORKDIR /workspace
+CMD ["bash"]
+```
+
+Ce Dockerfile installe Python 3.12, le compilateur `g++` pour l'étape 0, et la bibliothèque `ecdsa` pour les signatures de l'étape 3.
+
+> [!tip] Sans VS Code
+> Ces commandes se lancent **sur votre machine**, pas dans le conteneur (il n'y a pas de Docker à l'intérieur). Si votre invite ressemble à `root@0b1a6083c801:/workspaces/...`, vous êtes déjà dans le conteneur : passez directement à « Tester l'installation ».
+>
+> Dans un terminal ouvert dans le dossier `atelier-blockchain` :
+> ```bash
+> docker build -t atelier-blockchain .
+> docker run --rm -it -v "${PWD}:/workspace" atelier-blockchain
+> ```
+> Vous obtenez un terminal Linux dans le conteneur, avec vos fichiers dans `/workspace`.
+
