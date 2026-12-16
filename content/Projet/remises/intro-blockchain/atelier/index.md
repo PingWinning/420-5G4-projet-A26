@@ -150,3 +150,63 @@ Tant que `ajouter()` n'est pas complétée, le programme affiche « La liste est
 **Question 0.** Comparez l'affichage avant et après la modification. Qu'est-ce qui a changé ? Qu'est-ce qui n'a **pas** changé ? Pourquoi la liste ne peut-elle pas détecter la fraude ? Proposez une façon de la rendre détectable. *(Indice : ce que vous savez des fonctions de hachage.)*
 
 ---
+
+## Étape 1 : chaîner les blocs par leur empreinte
+
+L'idée de la blockchain : au lieu de pointer vers l'**adresse** du nœud précédent, chaque bloc contient l'**empreinte** (le hash SHA-256) du bloc précédent. C'est un *pointeur de hachage* (section 3 des notes).
+
+Ouvrez `depart/blockchain.py` et lisez la classe `Bloc`. Un bloc contient un `index`, une liste de `transactions`, le `hash_precedent`, une `difficulte`, un `horodatage` et un `nonce`. La méthode `contenu()` (fournie) transforme tout cela en un texte JSON trié, pour qu'un même bloc donne toujours le même texte.
+
+### Tâche 1.1 : calculer l'empreinte d'un bloc
+
+Complétez `Bloc.calculer_hash()` : elle doit renvoyer l'empreinte SHA-256 de `self.contenu()`. La fonction `sha256(texte)` existe déjà en haut du fichier.
+
+### Tâche 1.2 : valider la chaîne
+
+Dans `Blockchain.chaine_valide()`, complétez les deux vérifications de l'étape 1, pour chaque bloc `i` :
+
+1. le hash enregistré (`bloc.hash`) correspond-il au contenu actuel du bloc (`bloc.calculer_hash()`) ?
+2. le bloc pointe-t-il bien vers le bloc précédent (`bloc.hash_precedent == precedent.hash`) ?
+
+Si une vérification échoue, renvoyez `False` avec le message suggéré dans le commentaire.
+
+### Vérifier
+
+```bash
+python verifier.py 1
+```
+
+**Question 1.** Le vérificateur modifie le bloc 1, puis **recalcule son hash**. Pourquoi la chaîne est-elle quand même invalide ? Que devrait faire un tricheur pour qu'elle redevienne valide ?
+
+---
+
+## Étape 2 : la preuve de travail
+
+À l'étape 1, un tricheur peut simplement recalculer les hash de tous les blocs suivants : c'est très rapide. La **preuve de travail** rend ce recalcul coûteux. On n'accepte un bloc que si son hash commence par un certain nombre de zéros (la *difficulté*). Pour y arriver, le mineur change le `nonce` (un simple compteur) et recalcule le hash, encore et encore, jusqu'à tomber sur un hash valide (section 6 des notes).
+
+### Tâche 2.1 : miner un bloc
+
+Complétez `Bloc.miner()` :
+
+1. mettre `self.nonce` à 0 et calculer le hash ;
+2. tant que le hash ne commence pas par `cible` (`"0" * self.difficulte`), augmenter le nonce et recalculer ;
+3. garder le hash trouvé dans `self.hash` et le renvoyer.
+
+### Tâche 2.2 : refuser les blocs non minés
+
+Dans `chaine_valide()`, complétez la vérification de l'étape 2 : le hash du bloc doit commencer par `"0" * bloc.difficulte`.
+
+### Vérifier et mesurer
+
+```bash
+python verifier.py 2
+python mesurer_minage.py
+```
+
+Le second script mine des blocs avec une difficulté de 1 à 5 et affiche le nonce moyen et le temps moyen. La difficulté 5 peut prendre quelques secondes par bloc.
+
+**Question 2a.** Notez vos résultats. Par combien le nonce moyen est-il multiplié à chaque zéro supplémentaire ? Expliquez ce nombre. *(Un hash est écrit en hexadécimal.)*
+
+**Question 2b.** La blockchain de l'atelier utilise la difficulté 4. Revenez à la question 1 : pourquoi le tricheur a-t-il maintenant un problème ?
+
+---
