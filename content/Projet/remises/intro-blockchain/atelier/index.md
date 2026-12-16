@@ -252,3 +252,144 @@ python verifier.py 3
 **Question 3b.** Le nœud malhonnête pourrait-il plutôt créer une **nouvelle** transaction « Alice paie 300 à moi » ? Qu'est-ce qui lui manque ?
 
 ---
+
+## Récapitulatif des commandes importantes
+
+| Action | Commande | Description |
+|---|---|---|
+| Étape 0 | `g++ -std=c++17 -o liste_chainee liste_chainee.cpp && ./liste_chainee` | Compile et exécute la liste chaînée |
+| Étape 1 | `python verifier.py 1` | Vérifie le hachage et le chaînage |
+| Étape 2 | `python verifier.py 2` | Vérifie aussi le minage |
+| Étape 2 | `python mesurer_minage.py` | Mesure le coût du minage |
+| Étape 3 | `python verifier.py 3` | Vérifie aussi les signatures et les soldes |
+| Corrigé | `cd ../corrige` puis les mêmes commandes | Exécute la version corrigée |
+
+---
+
+## Corrigé
+
+Le code complet se trouve dans le dossier `corrige/` : [liste_chainee.cpp](corrige/liste_chainee.cpp), [blockchain.py](corrige/blockchain.py).
+
+{{% expand title="**Étape 0** : ajouter() et afficher()" %}}
+```cpp
+void ajouter(Noeud*& tete, const string& donnee) {
+    Noeud* nouveau = new Noeud{donnee, nullptr};
+    if (tete == nullptr) {
+        tete = nouveau;
+    } else {
+        Noeud* courant = tete;
+        while (courant->suivant != nullptr) {
+            courant = courant->suivant;
+        }
+        courant->suivant = nouveau;
+    }
+}
+
+void afficher(const Noeud* tete) {
+    int numero = 0;
+    for (const Noeud* courant = tete; courant != nullptr; courant = courant->suivant) {
+        cout << "  Nœud " << numero++ << " (adresse " << courant << ") : "
+             << courant->donnee << "  ->  suivant : " << courant->suivant << "\n";
+    }
+}
+```
+
+**Question 0.** Seule la donnée du nœud 0 a changé (« 5 » est devenu « 500 »). Toutes les adresses et tous les pointeurs `suivant` sont restés identiques. Un pointeur indique **où** se trouve le nœud suivant, mais rien sur **ce qu'il contient** : la liste n'a aucun moyen de savoir qu'une donnée a été modifiée.
+
+Pour rendre la modification détectable, on stocke dans chaque nœud l'**empreinte** (le hash) du nœud précédent. Si quelqu'un modifie une donnée, l'empreinte recalculée ne correspond plus à celle qui est enregistrée. C'est le principe de l'étape 1.
+{{% /expand %}}
+
+{{% expand title="**Étape 1** : calculer_hash() et chaine_valide()" %}}
+```python
+def calculer_hash(self) -> str:
+    return sha256(self.contenu())
+```
+
+```python
+if bloc.hash != bloc.calculer_hash():
+    return False, f"bloc {i} : contenu modifié (hash incorrect)"
+if bloc.hash_precedent != precedent.hash:
+    return False, f"bloc {i} : lien brisé avec le bloc {i - 1}"
+```
+
+**Question 1.** Le hash du bloc 1 a changé, mais le bloc 2 contient toujours **l'ancien** hash du bloc 1 dans `hash_precedent` : le lien est brisé. Pour réparer la chaîne, le tricheur devrait mettre à jour `hash_precedent` dans le bloc 2, ce qui change le hash du bloc 2, et ainsi de suite jusqu'au dernier bloc. Il doit recalculer **toute la suite** de la chaîne.
+{{% /expand %}}
+
+{{% expand title="**Étape 2** : miner() et la preuve de travail" %}}
+```python
+def miner(self) -> str:
+    cible = "0" * self.difficulte
+    self.nonce = 0
+    self.hash = self.calculer_hash()
+    while not self.hash.startswith(cible):
+        self.nonce += 1
+        self.hash = self.calculer_hash()
+    return self.hash
+```
+
+```python
+if not bloc.hash.startswith("0" * bloc.difficulte):
+    return False, f"bloc {i} : preuve de travail absente"
+```
+
+**Question 2a.** Exemple de résultats (ils varient d'une machine à l'autre et d'un essai à l'autre) :
+
+| Difficulté | Nonce moyen | Temps moyen |
+|---|---|---|
+| 1 | ≈ 16 | < 1 ms |
+| 2 | ≈ 250 | ≈ 1 ms |
+| 3 | ≈ 4 000 | ≈ 15 ms |
+| 4 | ≈ 65 000 | ≈ 0,2 s |
+| 5 | ≈ 1 000 000 | ≈ 3 s |
+
+Le nombre d'essais est multiplié par environ **16** à chaque zéro de plus. Chaque caractère hexadécimal peut prendre 16 valeurs, et le hash est imprévisible : la probabilité qu'un caractère donné soit `0` est de 1/16. Pour *d* zéros, il faut en moyenne 16^*d* essais.
+
+**Question 2b.** Pour réparer la chaîne après sa modification, le tricheur doit maintenant **re-miner** chaque bloc qui suit le bloc modifié. Avec la difficulté 4, c'est environ 65 000 hash par bloc. Plus la modification est ancienne, plus le travail est grand, et pendant ce temps le reste du réseau continue d'ajouter des blocs.
+{{% /expand %}}
+
+{{% expand title="**Étape 3** : signatures, solde et double dépense" %}}
+```python
+def signer(self, portefeuille: Portefeuille) -> None:
+    if portefeuille.adresse != self.expediteur:
+        raise ValueError("On ne peut signer qu'avec la clé de l'expéditeur")
+    self.signature = portefeuille.signer(self.contenu())
+
+def signature_valide(self) -> bool:
+    if self.expediteur == COINBASE:
+        return True
+    if not self.signature:
+        return False
+    try:
+        cle = VerifyingKey.from_string(bytes.fromhex(self.expediteur), curve=SECP256k1)
+        return cle.verify(bytes.fromhex(self.signature), self.contenu().encode("utf-8"))
+    except (BadSignatureError, ValueError):
+        return False
+```
+
+```python
+def solde(self, adresse: str, inclure_en_attente: bool = False) -> int:
+    total = 0
+    transactions = [t for b in self.chaine for t in b.transactions]
+    if inclure_en_attente:
+        transactions += self.en_attente
+    for tx in transactions:
+        if tx.destinataire == adresse:
+            total += tx.montant
+        if tx.expediteur == adresse:
+            total -= tx.montant
+    return total
+```
+
+```python
+# dans ajouter_transaction()
+if not tx.signature_valide():
+    raise ValueError("Signature invalide")
+if self.solde(tx.expediteur, inclure_en_attente=True) < tx.montant:
+    raise ValueError("Solde insuffisant")
+self.en_attente.append(tx)
+```
+
+**Question 3a.** La signature a été calculée sur le contenu d'origine, montant compris. Si le montant change, le contenu change, et la vérification avec la clé publique d'Alice échoue. Tous les nœuds honnêtes refusent la transaction.
+
+**Question 3b.** Il lui manque la **clé privée** d'Alice. Sans elle, il ne peut pas produire une signature que la clé publique d'Alice accepte. C'est pourquoi, en pratique, on vole des clés (hameçonnage, portefeuilles mal protégés) plutôt que de « pirater la blockchain » (section 8 des notes).
+{{% /expand %}}
